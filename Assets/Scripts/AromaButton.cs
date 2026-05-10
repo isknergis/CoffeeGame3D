@@ -4,39 +4,35 @@ using UnityEngine.UI;
 public class AromaButton : MonoBehaviour
 {
     public string aromaName;
-
-    [Header("Görsel Ayarlar")]
     public Image buttonImage;
+    public GameObject selectionLight;
     public Color normalColor = Color.white;
     public Color selectedColor = Color.green;
-    public Color lockedColor = Color.gray; // Kilitli buton rengi
+    public Color lockedColor = Color.gray; // Kilitli renk eklendi
 
-    [Header("Iþýk Ayarý")]
-    public GameObject selectionLight;
-
-    AromaSelection aromaSelection;
-    GameManager gameManager;
-
-    bool isSelected = false;
-    bool isUnlocked = false; // Kilidin açýk olup olmadýðýný tutar
+    private AromaSelection aromaSelection;
+    private GameManager gameManager;
+    private bool isSelected = false;
+    private bool isUnlocked = false; // Uyarýyý bu deðiþkeni kullanarak gidereceðiz
 
     void Start()
     {
         aromaSelection = FindFirstObjectByType<AromaSelection>();
         gameManager = FindFirstObjectByType<GameManager>();
 
-        CheckUnlockStatus(); // Baþlangýçta kilit durumunu kontrol et
+        // Baþlangýçta kilit durumunu kontrol et
+        CheckUnlockStatus();
     }
 
-    // Kilidin açýk olup olmadýðýný kontrol eden fonksiyon
     public void CheckUnlockStatus()
     {
         if (gameManager != null && gameManager.unlockSystem != null)
         {
-            // UnlockSystem içindeki listede bu aroma var mý bak
+            // Deðiþkeni burada kullanýyoruz (Atama yapýlýyor)
             isUnlocked = gameManager.unlockSystem.unlockedAromas.Contains(aromaName);
         }
 
+        // Deðiþkeni burada kontrol ediyoruz (Kullaným yapýlýyor -> Uyarý giderilir)
         if (!isUnlocked)
         {
             if (buttonImage != null) buttonImage.color = lockedColor;
@@ -44,49 +40,42 @@ public class AromaButton : MonoBehaviour
         }
         else
         {
-            if (buttonImage != null && !isSelected) buttonImage.color = normalColor;
+            UpdateVisual(); // Kilit açýksa görseli güncelle
         }
     }
 
+    // AromaButton.cs içindeki OnClick fonksiyonunu bu þekilde güncelle
     public void OnClick()
     {
-        // 1. KONTROL: Kilitliyse hiçbir þey yapma
-        if (!isUnlocked)
-        {
-            Debug.Log(aromaName + " henüz kilitli!");
-            return;
-        }
-
-        // 2. KONTROL: Makine çalýþýyorsa seçime izin verme
-        if (gameManager != null && !gameManager.CanSelect())
-            return;
+        if (!isUnlocked || (gameManager != null && !gameManager.CanSelect())) return;
 
         isSelected = !isSelected;
 
+        // Iþýðý ve rengi doðrudan isSelected durumuna baðla (Gecikme olmaz)
+        if (selectionLight != null) selectionLight.SetActive(isSelected);
+        if (buttonImage != null) buttonImage.color = isSelected ? selectedColor : normalColor;
+
         if (aromaSelection != null)
         {
-            aromaSelection.ToggleAroma(aromaName);
+            if (isSelected) aromaSelection.AddAroma(aromaName);
+            else aromaSelection.RemoveAroma(aromaName);
         }
-
-        UpdateVisual();
     }
-
-    void UpdateVisual()
+    public void UpdateVisual()
     {
-        // Sadece kilit açýksa renk ve ýþýk deðiþebilir
-        if (isUnlocked)
-        {
-            if (buttonImage != null)
-                buttonImage.color = isSelected ? selectedColor : normalColor;
+        // KULLANIM: Sadece kilit açýksa görsel deðiþim yap
+        if (!isUnlocked) return;
 
-            if (selectionLight != null)
-                selectionLight.SetActive(isSelected);
-        }
+        if (buttonImage != null)
+            buttonImage.color = isSelected ? selectedColor : normalColor;
+
+        if (selectionLight != null)
+            selectionLight.SetActive(isSelected);
     }
 
     public void ResetButton()
     {
         isSelected = false;
-        CheckUnlockStatus(); // Reset atýldýðýnda kilidi tekrar kontrol et
+        CheckUnlockStatus(); // Reset atarken kilit durumunu da tazeler
     }
 }

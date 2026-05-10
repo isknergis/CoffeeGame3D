@@ -5,94 +5,67 @@ public class CoffeeMachine : MonoBehaviour
 {
     public GameObject cupPrefab;
     public Transform spawnPoint;
-
-    public Renderer machineRenderer;
-
+    public Light machineLight;
     public float brewTime = 3f;
 
-    bool isBrewing = false;
-    bool coffeeReady = false;
+    private bool isBrewing = false;
+    private bool coffeeReady = false;
 
-    GameObject currentCup;
-    Vector3 originalPos;
     public System.Action OnCoffeeReady;
 
-    void Start()
-    {
-        originalPos = transform.localPosition;
-        SetColor(Color.red);
-    }
+    // --- ARTIK POZÝSYON KAYDETMÝYORUZ, OLDUÐU GÝBÝ BIRAKIYORUZ ---
 
     public void StartBrewing()
     {
-        if (isBrewing || coffeeReady)
-            return;
-
-        StartCoroutine(BrewCoffee());
+        if (isBrewing || coffeeReady) return;
+        StartCoroutine(BrewProgress());
     }
 
-    IEnumerator BrewCoffee()
+    IEnumerator BrewProgress()
     {
         isBrewing = true;
-        coffeeReady = false;
 
-        float t = 0;
+        // Iþýðý aç
+        if (machineLight != null) machineLight.enabled = true;
 
-        while (t < brewTime)
+        // BEKLEME SÜRESÝ (Titreme yok, sadece bekliyor)
+        yield return new WaitForSeconds(brewTime);
+
+        // Iþýðý kapat
+        if (machineLight != null) machineLight.enabled = false;
+
+        // FÝNCAN OLUÞTUR
+        if (cupPrefab != null && spawnPoint != null)
         {
-            t += Time.deltaTime;
-
-            float lerp = t / brewTime;
-            Color currentColor = Color.Lerp(Color.red, Color.yellow, lerp);
-            SetColor(currentColor);
-
-            float shake = 0.02f;
-            transform.localPosition = originalPos + Random.insideUnitSphere * shake;
-
-            yield return null;
-
-            coffeeReady = true;
-
-            if (OnCoffeeReady != null)
-                OnCoffeeReady.Invoke();
+            // Fincaný oluþturur, makinenin yerini asla deðiþtirmez
+            Instantiate(cupPrefab, spawnPoint.position, spawnPoint.rotation);
         }
-
-        transform.localPosition = originalPos;
-
-        SetColor(Color.green);
-
-        currentCup = Instantiate(cupPrefab, spawnPoint.position, Quaternion.identity);
 
         isBrewing = false;
         coffeeReady = true;
-
-        Debug.Log("Kahve hazýr!");
-    }
-
-    public bool IsCoffeeReady()
-    {
-        return coffeeReady;
-    }
-
-    public bool IsBrewing()
-    {
-        return isBrewing;
+        OnCoffeeReady?.Invoke();
     }
 
     public void ResetMachine()
     {
-        coffeeReady = false;
+        // Resetlendiðinde sadece durumlarý sýfýrla
+        StopAllCoroutines();
         isBrewing = false;
+        coffeeReady = false;
 
-        SetColor(Color.red);
+        if (machineLight != null) machineLight.enabled = false;
 
-        if (currentCup != null)
-            Destroy(currentCup);
+        // SADECE FÝNCANLARI SÝL
+        GameObject[] cups = GameObject.FindGameObjectsWithTag("Fincan");
+        foreach (GameObject cup in cups)
+        {
+            if (cup != this.gameObject)
+            {
+                Destroy(cup);
+            }
+        }
     }
 
-    void SetColor(Color color)
-    {
-        if (machineRenderer != null)
-            machineRenderer.material.color = color;
-    }
+    public bool IsBrewing() => isBrewing;
+    public bool IsCoffeeReady() => coffeeReady;
 }
